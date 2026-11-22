@@ -14,6 +14,8 @@ fd2edit GUI  →  http://127.0.0.1:8765/
 editing      →  /home/you/dosgames/fd/fd2/FD2.EXE
 ```
 
+![fd2edit GUI](docs/screenshot.png)
+
 ---
 
 ## Why it's a faithful port
