@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fd2edit — Flame Dragon Knights 2 binary editor</title>
+<style>
+  :root {
+    --bg:#0f1115; --panel:#161920; --panel2:#1d212a; --line:#272c37;
+    --text:#e6e9ef; --dim:#8b93a5; --accent:#5aa9ff; --accent2:#3d7fd1;
+    --good:#3ecf8e; --warn:#ffb454; --bad:#ff6b6b;
+    --radius:10px;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing:border-box; }
+  html,body { height:100%; }
+  body {
+    margin:0; background:var(--bg); color:var(--text);
+    font: 14px/1.5 system-ui, -apple-system, "Segoe UI", "Noto Sans CJK SC",
+          "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    display:flex; flex-direction:column; overflow:hidden;
+  }
+  header {
+    display:flex; align-items:center; gap:14px; padding:10px 16px;
+    background:var(--panel); border-bottom:1px solid var(--line); flex:none;
+  }
+  header h1 { font-size:15px; font-weight:650; margin:0; letter-spacing:.2px; }
+  header h1 span { color:var(--dim); font-weight:400; }
+  .meta { color:var(--dim); font-size:12px; font-family:var(--mono); }
+  .spacer { flex:1; }
+  .badge {
+    font-size:11px; padding:3px 8px; border-radius:999px; font-weight:600;
+    background:var(--panel2); color:var(--dim); border:1px solid var(--line);
+    white-space:nowrap;
+  }
+  .badge.dirty { background:#3a2a12; color:var(--warn); border-color:#5c431c; }
+  .badge.ok    { background:#12301f; color:var(--good); border-color:#1d5335; }
+  button {
+    font:inherit; font-size:13px; color:var(--text); background:var(--panel2);
+    border:1px solid var(--line); border-radius:8px; padding:6px 12px; cursor:pointer;
+  }
+  button:hover { background:#242935; }
+  button.primary { background:var(--accent2); border-color:var(--accent2); }
+  button.primary:hover { background:var(--accent); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  main { display:flex; flex:1; min-height:0; }
+  nav {
+    width:264px; flex:none; background:var(--panel); border-right:1px solid var(--line);
+    overflow-y:auto; padding:10px;
+  }
+  nav .group { color:var(--dim); font-size:11px; text-transform:uppercase;
+    letter-spacing:.08em; padding:12px 8px 6px; }
+  nav .item {
+    display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:8px;
+    cursor:pointer; color:var(--text); margin-bottom:2px;
+  }
+  nav .item:hover { background:var(--panel2); }
+  nav .item.active { background:#1e2b3d; box-shadow:inset 2px 0 0 var(--accent); }
+  nav .item .n { color:var(--dim); font-size:12px; font-family:var(--mono); }
+  nav .item .dot { width:6px; height:6px; border-radius:50%; background:var(--warn); margin-left:auto; }
+  nav .item .cnt { margin-left:auto; color:var(--dim); font-size:11px; font-family:var(--mono); }
+  section { flex:1; min-width:0; display:flex; flex-direction:column; }
+  .toolbar {
+    display:flex; align-items:center; gap:10px; padding:10px 16px;
+    border-bottom:1px solid var(--line); flex:none; flex-wrap:wrap;
+  }
+  .toolbar h2 { font-size:14px; margin:0; font-weight:600; }
+  .toolbar .desc { color:var(--dim); font-size:12px; }
+  input[type=search] {
+    background:var(--panel2); border:1px solid var(--line); color:var(--text);
+    padding:6px 10px; border-radius:8px; font:inherit; min-width:200px; outline:none;
+  }
+  input[type=search]:focus { border-color:var(--accent2); }
+  .split { display:flex; flex:1; min-height:0; }
+  .list { flex:1; min-width:0; overflow:auto; }
+  .detail {
+    width:400px; flex:none; border-left:1px solid var(--line); overflow-y:auto;
+    background:var(--panel); padding:14px;
+  }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  thead th {
+    position:sticky; top:0; background:var(--bg); text-align:left; font-weight:600;
+    color:var(--dim); font-size:11px; text-transform:uppercase; letter-spacing:.06em;
+    padding:8px 12px; border-bottom:1px solid var(--line); z-index:1;
+  }
+  thead th.num, td.num { text-align:right; font-family:var(--mono); }
+  tbody tr { cursor:pointer; }
+  tbody tr:hover { background:var(--panel); }
+  tbody tr.active { background:#1e2b3d; }
+  tbody td { padding:7px 12px; border-bottom:1px solid #1b1f27; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis; max-width:320px; }
+  tbody tr.mod td:first-child { box-shadow:inset 3px 0 0 var(--warn); }
+  .muted { color:var(--dim); }
+  .name { font-weight:550; }
+  .detail h3 { margin:0 0 2px; font-size:15px; }
+  .detail .sub { color:var(--dim); font-size:12px; margin-bottom:12px; }
+  .fld { padding:8px 0; border-bottom:1px solid #1b1f27; }
+  .fld .top { display:flex; align-items:center; gap:8px; }
+  .fld label { flex:1; font-size:12.5px; color:#c8cede; }
+  .fld .def { color:var(--dim); font-size:11px; font-family:var(--mono); }
+  .fld input {
+    width:78px; background:var(--panel2); border:1px solid var(--line); color:var(--text);
+    border-radius:6px; padding:4px 6px; font-family:var(--mono); font-size:13px;
+    text-align:right; outline:none;
+  }
+  .fld input:focus { border-color:var(--accent2); background:#1a1f28; }
+  .fld.changed input { border-color:#5c431c; background:#241d10; color:var(--warn); }
+  .fld .ref { font-size:11px; color:var(--dim); margin-top:2px; }
+  .fld .undo {
+    border:none; background:transparent; color:var(--dim); cursor:pointer;
+    padding:2px 4px; font-size:12px; border-radius:5px;
+  }
+  .fld .undo:hover { background:var(--panel2); color:var(--text); }
+  .patches { padding:16px; overflow-y:auto; }
+  .patch {
+    display:flex; gap:12px; align-items:flex-start; padding:12px 14px;
+    border:1px solid var(--line); border-radius:var(--radius); margin-bottom:8px;
+    background:var(--panel);
+  }
+  .patch .nm { flex:1; }
+  .patch .bytes { color:var(--dim); font-size:11px; font-family:var(--mono); margin-top:2px; }
+  .switch { position:relative; width:42px; height:24px; flex:none; }
+  .switch input { display:none; }
+  .switch span {
+    position:absolute; inset:0; background:#2a2f3a; border-radius:999px;
+    transition:.15s; cursor:pointer; border:1px solid var(--line);
+  }
+  .switch span::after {
+    content:""; position:absolute; top:2px; left:2px; width:18px; height:18px;
+    border-radius:50%; background:#8b93a5; transition:.15s;
+  }
+  .switch input:checked + span { background:#1d5335; border-color:#2a7a4d; }
+  .switch input:checked + span::after { transform:translateX(18px); background:var(--good); }
+  .empty { padding:40px; text-align:center; color:var(--dim); }
+  #toast {
+    position:fixed; bottom:18px; left:50%; transform:translateX(-50%) translateY(14px);
+    background:#1d212a; border:1px solid var(--line); padding:9px 16px; border-radius:9px;
+    font-size:13px; opacity:0; transition:.18s; pointer-events:none; z-index:50;
+    box-shadow:0 8px 30px rgba(0,0,0,.45); max-width:70vw;
+  }
+  #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+  #toast.err { border-color:#5c2a2a; color:#ffb3b3; }
+  .verify { padding:18px; overflow-y:auto; }
+  .verify h3 { margin:0 0 10px; font-size:14px; }
+  .verify .tbl { margin-bottom:18px; }
+  .verify .chg { font-family:var(--mono); font-size:12px; color:var(--dim); }
+  .verify .chg b { color:var(--warn); font-weight:600; }
+  ::-webkit-scrollbar { width:10px; height:10px; }
+  ::-webkit-scrollbar-thumb { background:#2a2f3a; border-radius:5px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+</style>
+</head>
+<body>
+<header>
+  <h1>fd2edit <span>· Flame Dragon Knights 2</span></h1>
+  <div class="meta" id="exeinfo"></div>
+  <div class="spacer"></div>
+  <div class="badge" id="dirtybadge">saved</div>
+  <button id="btnrevert" title="Discard unsaved changes">Revert</button>
+  <button class="primary" id="btnsave">Save to FD2.EXE</button>
+</header>
+<main>
+  <nav id="nav"></nav>
+  <section>
+    <div class="toolbar">
+      <h2 id="title">Tables</h2>
+      <div class="desc" id="desc"></div>
+      <div class="spacer"></div>
+      <input type="search" id="search" placeholder="Search by name…" autocomplete="off">
+    </div>
+    <div class="split">
+      <div class="list" id="list"></div>
+      <div class="detail" id="detail"><div class="empty">Select a row to edit it.</div></div>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+<script>
+const COLUMNS = {
+  itemx: [
+    ["id","#",1], ["name","Item"], ["kind","Kind"], ["category","Category"],
+    ["attack","Atk",1], ["hit","Hit",1], ["defense","Def",1], ["money1","money1",1],
+  ],
+  renwu: [
+    ["id","#",1], ["name","Character"], ["attack","Atk"], ["defense","Def"],
+    ["hp","HP"], ["mp","MP"],
+  ],
+  diren: [
+    ["id","#",1], ["name","Enemy"], ["hp","HP",1], ["mp","MP",1],
+    ["attack","Atk",1], ["defense","Def",1], ["move","Move",1],
+  ],
+  mofashuxing: [
+    ["id","#",1], ["name","Spell"], ["power","Power",1], ["hit","Hit",1],
+    ["range","Range",1], ["mp_cost","MP",1],
+  ],
+  mofaxulie: [["id","#",1], ["name","Character"], ["learns","Learns"]],
+  huowu: [["id","#",1], ["name","Shop"], ["weapons","Weapons"], ["items","Items"], ["secret","Secret"]],
+  dengchang: [
+    ["id","#",1], ["name","Character"], ["level","Lv",1], ["hp","HP",1],
+    ["mp","MP",1], ["move","Move",1],
+  ],
+};
+
+let S = null;                // latest /api/state
+let currentTable = null;
+let currentRows = [];
+let currentIndex = null;
+let search = "";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function toast(msg, err=false) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.className = "show" + (err ? " err" : "");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { t.className = ""; }, 2600);
+}
+
+async function api(path, method="GET", body=null) {
+  const opt = { method, headers: {} };
+  if (body) { opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
+  const r = await fetch(path, opt);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) throw new Error(j.error || ("HTTP " + r.status));
+  return j;
+}
+
+// --------------------------------------------------------------------------
+function renderHeader() {
+  $("exeinfo").textContent = `${S.exe}  ·  ${S.size} bytes  ·  md5 ${S.md5.slice(0,10)}…  ·  ${S.version}`;
+  const b = $("dirtybadge");
+  b.className = "badge " + (S.dirty ? "dirty" : "ok");
+  b.textContent = S.dirty ? "unsaved changes" : "saved";
+  $("btnsave").disabled = !S.dirty;
+  $("btnrevert").disabled = !S.dirty;
+}
+
+function renderNav() {
+  const nav = $("nav");
+  let html = '<div class="group">Data tables</div>';
+  for (const t of S.tables) {
+    html += `<div class="item" data-key="${t.key}">
+      <span>${esc(t.label.split(" (")[0])}</span>
+      <span class="n">${t.count}</span>
+      ${t.modified ? `<span class="dot" title="${t.modified} modified"></span>` : ""}
+    </div>`;
+  }
+  const applied = S.patches.filter(p => p.applied).length;
+  html += '<div class="group">Tools</div>';
+  html += `<div class="item" data-key="__patches"><span>Code patches</span>
+    <span class="cnt">${applied}/${S.patches.length}</span></div>`;
+  html += `<div class="item" data-key="__verify"><span>Verify / summary</span></div>`;
+  nav.innerHTML = html;
+  nav.querySelectorAll(".item").forEach(el => {
+    el.classList.toggle("active", el.dataset.key === currentTable || (currentTable && el.dataset.key === currentTable));
+    el.onclick = () => selectNav(el.dataset.key);
+  });
+}
+
+function selectNav(key, rowIndex) {
+  if (key === "__patches") {
+    currentTable = "__patches"; renderNav(); renderPatches();
+    location.hash = "patches"; return;
+  }
+  if (key === "__verify") {
+    currentTable = "__verify"; renderNav(); renderVerify();
+    location.hash = "verify"; return;
+  }
+  currentTable = key; currentIndex = null; search = ""; $("search").value = "";
+  renderNav();
+  loadTable(key).then(() => {
+    if (rowIndex !== undefined) openRow(rowIndex);
+    else location.hash = encodeURIComponent(key);
+  });
+}
+
+async function loadTable(key) {
+  const t = S.tables.find(x => x.key === key);
+  $("title").textContent = t.label;
+  $("desc").textContent = t.desc;
+  $("search").style.display = "";
+  const q = search ? "?q=" + encodeURIComponent(search) : "";
+  const data = await api(`/api/table/${encodeURIComponent(key)}${q}`);
+  currentRows = data.rows;
+  renderList();
+  $("detail").innerHTML = '<div class="empty">Select a row to edit it.</div>';
+}
+
+function renderList() {
+  const cols = COLUMNS[currentTable] || [["id","#"],["name","Name"]];
+  let html = "<table><thead><tr>" + cols.map(([k,label,num]) =>
+      `<th class="${num?'num':''}">${esc(label)}</th>`).join("") + "</tr></thead><tbody>";
+  for (const r of currentRows) {
+    const tds = cols.map(([k,label,num]) => {
+      let cell;
+      if (k === "name") cell = `<span class="name">${esc(r.name)}</span>`;
+      else if (k === "id") cell = r.id ?? r.index;
+      else if (k === "kind" || k === "category") cell = `<span class="muted">${esc(r.summary?.[k] ?? r[k] ?? "")}</span>`;
+      else cell = r.summary?.[k] ?? "";
+      return `<td class="${num?'num':''}">${cell === 0 ? '<span class="muted">0</span>' : cell}</td>`;
+    }).join("");
+    html += `<tr data-i="${r.index}" class="${r.changed?'mod':''} ${r.index===currentIndex?'active':''}">${tds}</tr>`;
+  }
+  html += "</tbody></table>";
+  $("list").innerHTML = currentRows.length ? html : '<div class="empty">No matching rows.</div>';
+  $("list").querySelectorAll("tbody tr").forEach(tr => {
+    tr.onclick = () => openRow(parseInt(tr.dataset.i, 10));
+  });
+}
+
+async function openRow(index) {
+  currentIndex = index;
+  location.hash = encodeURIComponent(currentTable) + "/" + index;
+  $("list").querySelectorAll("tbody tr").forEach(tr =>
+    tr.classList.toggle("active", parseInt(tr.dataset.i,10) === index));
+  await refreshDetail();
+}
+
+async function refreshDetail() {
+  const d = await api(`/api/row/${encodeURIComponent(currentTable)}/${currentIndex}`);
+  const html = `
+    <h3>${esc(d.name)}</h3>
+    <div class="sub">${d.info ? esc(d.info) : "row #" + d.index}</div>
+    <div id="fields"></div>
+    <div style="margin-top:14px;display:flex;gap:8px">
+      <button id="restoreRow">Restore this row to defaults</button>
+    </div>`;
+  $("detail").innerHTML = html;
+  const wrap = $("fields");
+  for (const f of d.fields) {
+    const div = document.createElement("div");
+    div.className = "fld" + (f.changed ? " changed" : "");
+    div.innerHTML = `
+      <div class="top">
+        <label for="f_${f.name}">${esc(f.name)}</label>
+        <span class="def">def ${f.default}</span>
+        <input id="f_${f.name}" type="number" value="${f.value}" min="${f.lo}" max="${f.hi}" step="1">
+        <button class="undo" title="Restore default (${f.default})">⟲</button>
+      </div>
+      <div class="ref">${f.ref ? esc(f.ref) + " · " : ""}<span class="muted">range ${f.lo}..${f.hi} · ${f.addr}</span></div>`;
+    const input = div.querySelector("input");
+    const commit = async () => {
+      const v = parseInt(input.value, 10);
+      if (Number.isNaN(v)) { toast("Not a number", true); return; }
+      try {
+        await api("/api/set", "POST", {table: currentTable, index: currentIndex, field: f.name, value: v});
+        await Promise.all([refreshDetail(), reloadStateQuiet()]);
+        toast(`${d.name} · ${f.name} = ${v}`);
+      } catch (e) { toast(e.message, true); }
+    };
+    input.onchange = commit;
+    input.onkeydown = (e) => { if (e.key === "Enter") input.blur(); };
+    div.querySelector(".undo").onclick = async () => {
+      try {
+        await api("/api/restore", "POST", {table: currentTable, index: currentIndex, field: f.name});
+        await Promise.all([refreshDetail(), reloadStateQuiet()]);
+      } catch (e) { toast(e.message, true); }
+    };
+    wrap.appendChild(div);
+  }
+  $("restoreRow").onclick = async () => {
+    try {
+      await api("/api/restore", "POST", {table: currentTable, index: currentIndex});
+      await Promise.all([refreshDetail(), reloadStateQuiet()]);
+      toast("Row restored");
+    } catch (e) { toast(e.message, true); }
+  };
+}
+
+async function reloadStateQuiet() {
+  S = await api("/api/state");
+  renderHeader(); renderNav();
+  if (currentRows.length) {
+    const q = search ? "?q=" + encodeURIComponent(search) : "";
+    const data = await api(`/api/table/${encodeURIComponent(currentTable)}${q}`);
+    currentRows = data.rows; renderList();
+  }
+}
+
+// --------------------------------------------------------------------------
+function renderPatches() {
+  $("title").textContent = "Code patches";
+  $("desc").textContent = "Byte-level changes to the game's code, ported from the original tool.";
+  $("search").style.display = "none";
+  $("detail").innerHTML = '<div class="empty">Toggle a patch; Save to write it into FD2.EXE.</div>';
+  let html = '<div class="patches">';
+  for (const p of S.patches) {
+    const state = p.applied ? "on" : (p.available ? "off" : "mixed");
+    html += `<div class="patch">
+      <label class="switch"><input type="checkbox" data-id="${p.id}" ${p.applied?"checked":""}>
+        <span></span></label>
+      <div class="nm"><div>${esc(p.name)}</div>
+        <div class="bytes">patch #${p.id} · ${p.bytes} byte(s) · ${state}</div></div>
+    </div>`;
+  }
+  $("list").innerHTML = html + "</div>";
+  $("list").querySelectorAll("input[type=checkbox]").forEach(cb => {
+    cb.onchange = async () => {
+      try {
+        S = await api("/api/patch", "POST", {id: parseInt(cb.dataset.id,10), applied: cb.checked});
+        renderHeader(); renderNav(); renderPatches();
+        toast("Patch " + (cb.checked ? "applied" : "reverted"));
+      } catch (e) { toast(e.message, true); cb.checked = !cb.checked; }
+    };
+  });
+}
+
+async function renderVerify() {
+  $("title").textContent = "Verify / summary";
+  $("desc").textContent = "Everything that differs from the game's original data.";
+  $("search").style.display = "none";
+  $("detail").innerHTML = "";
+  const v = await api("/api/verify");
+  let html = '<div class="verify">';
+  html += `<h3>Code patches applied (${v.patches.length}/${S.patches.length})</h3>`;
+  html += v.patches.length
+    ? `<div class="tbl">${v.patches.map(id => {
+        const p = S.patches.find(x => x.id === id);
+        return `<div class="chg">#${id} · ${esc(p?.name || "")}</div>`; }).join("")}</div>`
+    : '<div class="muted tbl">None — the executable code is untouched.</div>';
+  const total = v.tables.reduce((n,t) => n + t.rows.length, 0);
+  html += `<h3>Changed data (${total} row(s))</h3>`;
+  if (!v.tables.length) html += '<div class="muted">All data values are still at their defaults.</div>';
+  for (const t of v.tables) {
+    html += `<div class="tbl"><div class="muted" style="font-size:12px;margin-bottom:4px">${esc(t.label)}</div>`;
+    for (const r of t.rows) {
+      html += `<div class="chg"><b>${esc(r.name)}</b>: ` +
+        r.changes.map(c => `${esc(c.field)} ${c.value} <span class="muted">(was ${c.default})</span>`).join(", ") +
+        "</div>";
+    }
+    html += "</div>";
+  }
+  $("list").innerHTML = html + "</div>";
+}
+
+// --------------------------------------------------------------------------
+let searchTimer;
+$("search").oninput = (e) => {
+  search = e.target.value.trim();
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { if (currentTable && !currentTable.startsWith("__")) loadTable(currentTable); }, 140);
+};
+
+$("btnsave").onclick = async () => {
+  if (!S.dirty) return;
+  if (!confirm("Write changes to " + S.exe + "?\n\nA .bak backup is made once, before the first save.")) return;
+  try {
+    const r = await api("/api/save", "POST", {});
+    S = await api("/api/state");
+    renderHeader(); renderNav();
+    toast("Saved to " + r.path);
+  } catch (e) { toast(e.message, true); }
+};
+
+$("btnrevert").onclick = async () => {
+  if (!S.dirty) return;
+  if (!confirm("Discard all unsaved changes?")) return;
+  S = await api("/api/revert", "POST", {});
+  renderHeader(); renderNav();
+  if (currentTable && !currentTable.startsWith("__")) loadTable(currentTable);
+  toast("Reverted");
+};
+
+(async function boot() {
+  S = await api("/api/state");
+  renderHeader(); renderNav();
+  if (S.warning) toast(S.warning, true);
+  const h = decodeURIComponent(location.hash.replace(/^#\/?/, ""));
+  if (h === "patches") return selectNav("__patches");
+  if (h === "verify") return selectNav("__verify");
+  const [tbl, row] = h.split("/");
+  if (tbl && S.tables.some(t => t.key === tbl)) {
+    return selectNav(tbl, row !== undefined ? parseInt(row, 10) : undefined);
+  }
+  selectNav(S.tables[0].key);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fd2edit"
+version = "1.0.0"
+description = "Cross-platform editor for FD2.EXE, the DOS game Flame Dragon Knights 2 (炎龙骑士团2)"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+keywords = ["dos", "dosbox", "game", "editor", "flame-dragon", "romhacking"]
+dependencies = []
+
+[project.scripts]
+fd2edit = "fd2edit.cli:main"
+
+[tool.setuptools]
+packages = ["fd2edit"]
+
+[tool.setuptools.package-data]
+fd2edit = ["data/*.json", "webui/*.html"]
