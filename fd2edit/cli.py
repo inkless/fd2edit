@@ -49,14 +49,14 @@ def fmt(field: Field, value: int, table: str, db: Database = DB) -> str:
     """Human-readable value, annotating id-style fields with their names."""
     n = field.name
     if table == "huowu" and (n.startswith("weapon_") or n.startswith("item_") or n.startswith("secret_")):
-        return f"{value:>4} {db.item_name(value)}" if value >= 0 else f"{value:>4} —"
+        return f"{value:>4} {db.item_name(value)}"
     if table == "mofaxulie" and n.startswith("spell_"):
         return f"{value:>2} {db.spell_name(value)}" if value >= 0 else f"{value:>2} —"
     if table == "dengchang":
         if n.startswith("spell_"):
             return f"{value:>2} {db.spell_name(value)}" if value >= 0 else f"{value:>2} —"
         if n.startswith("item_"):
-            return f"{value:>4} {db.item_name(value)}" if value >= 0 else f"{value:>4} —"
+            return f"{value:>4} {db.item_name(value)}"
     if table == "renwu" and n == "spell_tree":
         if value < 0:
             return f"{value:>2} —"
@@ -124,7 +124,7 @@ def cmd_list(args, image: Fd2Image):
         for r in rows:
             def slots(prefix):
                 vals = [f.get(image) for f in r.fields if f.name.startswith(prefix)]
-                return ", ".join(DB.item_name(v) for v in vals if v >= 0) or "—"
+                return ", ".join(DB.item_name(v) for v in vals if (v & 0xFF) != 0xFF) or "—"
             out.append([str(r.meta.get("id", "")), r.name, slots("weapon_"), slots("item_"), slots("secret_")])
         table_print(["id", "shop", "weapons", "items", "secret"], out, right={0})
     elif t.name == "dengchang":

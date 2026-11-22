@@ -151,10 +151,13 @@ class Database:
         return out
 
     def item_name(self, item_id: int) -> str:
-        # 255 / -1 is the game's "no item" slot value
-        if item_id < 0 or (int(item_id) & 0xFF) == 0xFF:
+        """Slot values are signed bytes: -128..-2 are items 128..254, -1 is empty."""
+        if item_id is None:
             return "—"
-        return self.item_names().get(int(item_id) & 0xFF, f"?item {item_id}")
+        iid = int(item_id) & 0xFF
+        if iid == 0xFF:
+            return "—"
+        return self.item_names().get(iid, f"?item {iid}")
 
     def spell_names(self) -> dict[int, str]:
         out = {}

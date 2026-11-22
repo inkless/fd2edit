@@ -105,6 +105,10 @@ def test_name_lookups():
     assert DB.item_name(0) == "短剑"
     assert DB.item_name(-1) == "—"
     assert DB.item_name(255) == "—"
+    # shop slots are signed bytes: -128 is item 128, not "empty"
+    assert DB.item_name(-128) == DB.item_name(128)
+    assert DB.item_name(-128) != "—"
+    assert len(DB.item_names()) == 215
     assert DB.spell_name(0) == "火炎术"
 
 

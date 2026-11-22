@@ -141,7 +141,7 @@ class EditorState:
         if table == "huowu":
             def slots(prefix):
                 vals = [f.get(self.image) for f in r.fields if f.name.startswith(prefix)]
-                return ", ".join(self.db.item_name(x) for x in vals if x >= 0) or "—"
+                return ", ".join(self.db.item_name(x) for x in vals if (x & 0xFF) != 0xFF) or "—"
             return {"weapons": slots("weapon_"), "items": slots("item_"), "secret": slots("secret_")}
         if table == "dengchang":
             return {"level": v("level"), "hp": v("hp"), "mp": v("mp"), "move": v("move")}
