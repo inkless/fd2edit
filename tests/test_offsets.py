@@ -66,11 +66,17 @@ def test_table_sizes():
 
 
 def test_patches_complete():
-    assert len(DB.patches) == 19
+    assert len(DB.patches) == 20
     for p in DB.patches:
         assert p["writes"], p
         for w in p["writes"]:
             assert 0 <= w["old"] <= 255 and 0 <= w["new"] <= 255
+
+
+def test_max_growth_patch_is_the_fd2max_hack():
+    """JZ -> JMP in the min/max stat-roll helper: every level-up gets max stats."""
+    p = DB.patch(19)
+    assert p["writes"] == [{"addr": 0x4455C, "old": 0x74, "new": 0xEB}]
 
 
 def test_every_field_has_sane_layout():

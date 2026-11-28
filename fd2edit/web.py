@@ -53,6 +53,56 @@ class EditorState:
                     return r.name
         return None
 
+    # -- pickers for id-like fields ----------------------------------------
+    @staticmethod
+    def _with_current(opts: list[dict], value: int, kind: str) -> list[dict]:
+        if value is not None and not any(o["value"] == value for o in opts):
+            label = "—" if value < 0 else f"?{kind} {value}"
+            opts.insert(0, {"value": value, "label": label})
+        return opts
+
+    def _spell_options(self, value: int) -> list[dict]:
+        opts = [{"value": -1, "label": "— (none)"}]
+        for r in self.db["mofashuxing"].rows:
+            idx = r.meta.get("inde")
+            if idx is None:
+                continue
+            bits = []
+            for name, short in (("power", "power"), ("range", "range"), ("mp_cost", "MP")):
+                try:
+                    bits.append(f"{short} {r.field(name).get(self.image)}")
+                except KeyError:
+                    pass
+            label = r.name + (f" — {', '.join(bits)}" if bits else "")
+            opts.append({"value": int(idx), "label": label})
+        return self._with_current(opts, value, "spell")
+
+    def _item_options(self, value: int, signed: bool) -> list[dict]:
+        opts = [{"value": -1, "label": "— (empty)"}]
+        for iid, name in sorted(self.db.item_names().items()):
+            opts.append({"value": iid if (iid < 128 or not signed) else iid - 256, "label": name})
+        return self._with_current(opts, value, "item")
+
+    def _tree_options(self, value: int) -> list[dict]:
+        opts = [{"value": -1, "label": "— (none)"}]
+        for r in self.db["mofaxulie"].rows:
+            num = r.meta.get("num")
+            if num is not None:
+                opts.append({"value": int(num), "label": r.name})
+        return self._with_current(opts, value, "tree")
+
+    def field_options(self, table: str, f, value: int) -> Optional[list[dict]]:
+        n = f.name
+        if table in ("mofaxulie", "dengchang") and n.startswith("spell_"):
+            return self._spell_options(value)
+        if table == "dengchang" and n.startswith("item_"):
+            return self._item_options(value, f.signed)
+        if table == "huowu" and n.startswith(("weapon_", "item_", "secret_")):
+            return self._item_options(value, f.signed)
+        if table == "renwu" and n == "spell_tree":
+            return self._tree_options(value)
+        return None
+
     def state(self) -> dict:
         tables = []
         for key, t in self.db.tables.items():
@@ -154,19 +204,24 @@ class EditorState:
         for f in r.fields:
             val = f.get(self.image)
             lo, hi = f.limit
-            fields.append(
-                {
-                    "name": f.name,
-                    "value": val,
-                    "default": f.default,
-                    "lo": lo,
-                    "hi": hi,
-                    "addr": f"0x{f.addr:X}",
-                    "width": f.width,
-                    "changed": val != f.default,
-                    "ref": self.ref_name(table, f.name, val),
-                }
-            )
+            entry = {
+                "name": f.name,
+                "value": val,
+                "default": f.default,
+                "lo": lo,
+                "hi": hi,
+                "addr": f"0x{f.addr:X}",
+                "width": f.width,
+                "changed": val != f.default,
+                "ref": self.ref_name(table, f.name, val),
+            }
+            opts = self.field_options(table, f, val)
+            if opts:
+                entry["options"] = opts
+                entry["default_label"] = next(
+                    (o["label"].split(" — ")[0] for o in opts if o["value"] == f.default), None
+                )
+            fields.append(entry)
         return {"table": table, "index": index, "name": r.name, "label": r.label,
                 "info": r.meta.get("info", ""), "fields": fields}
 

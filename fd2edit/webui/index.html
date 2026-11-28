@@ -105,6 +105,12 @@
   }
   .fld input:focus { border-color:var(--accent2); background:#1a1f28; }
   .fld.changed input { border-color:#5c431c; background:#241d10; color:var(--warn); }
+  .fld select {
+    max-width:210px; background:var(--panel2); border:1px solid var(--line); color:var(--text);
+    border-radius:6px; padding:4px 6px; font-size:12.5px; outline:none;
+  }
+  .fld select:focus { border-color:var(--accent2); background:#1a1f28; }
+  .fld.changed select { border-color:#5c431c; background:#241d10; color:var(--warn); }
   .fld .ref { font-size:11px; color:var(--dim); margin-top:2px; }
   .fld .undo {
     border:none; background:transparent; color:var(--dim); cursor:pointer;
@@ -332,26 +338,32 @@ async function refreshDetail() {
   for (const f of d.fields) {
     const div = document.createElement("div");
     div.className = "fld" + (f.changed ? " changed" : "");
+    const control = f.options
+      ? `<select id="f_${f.name}">${f.options.map(o =>
+          `<option value="${o.value}"${o.value === f.value ? " selected" : ""}>${esc(o.label)}</option>`
+        ).join("")}</select>`
+      : `<input id="f_${f.name}" type="number" value="${f.value}" min="${f.lo}" max="${f.hi}" step="1">`;
     div.innerHTML = `
       <div class="top">
         <label for="f_${f.name}">${esc(f.name)}</label>
-        <span class="def">def ${f.default}</span>
-        <input id="f_${f.name}" type="number" value="${f.value}" min="${f.lo}" max="${f.hi}" step="1">
-        <button class="undo" title="Restore default (${f.default})">⟲</button>
+        <span class="def">def ${f.default_label ? esc(f.default_label) : f.default}</span>
+        ${control}
+        <button class="undo" title="Restore default (${f.default_label ? esc(f.default_label) : f.default})">⟲</button>
       </div>
-      <div class="ref">${f.ref ? esc(f.ref) + " · " : ""}<span class="muted">range ${f.lo}..${f.hi} · ${f.addr}</span></div>`;
-    const input = div.querySelector("input");
+      <div class="ref">${f.options ? "" : (f.ref ? esc(f.ref) + " · " : "")}<span class="muted">range ${f.lo}..${f.hi} · ${f.addr}</span></div>`;
+    const input = div.querySelector("input,select");
     const commit = async () => {
       const v = parseInt(input.value, 10);
       if (Number.isNaN(v)) { toast("Not a number", true); return; }
+      const label = input.selectedOptions ? input.selectedOptions[0].textContent : String(v);
       try {
         await api("/api/set", "POST", {table: currentTable, index: currentIndex, field: f.name, value: v});
         await Promise.all([refreshDetail(), reloadStateQuiet()]);
-        toast(`${d.name} · ${f.name} = ${v}`);
+        toast(`${d.name} · ${f.name} = ${label}`);
       } catch (e) { toast(e.message, true); }
     };
     input.onchange = commit;
-    input.onkeydown = (e) => { if (e.key === "Enter") input.blur(); };
+    if (input.tagName === "INPUT") input.onkeydown = (e) => { if (e.key === "Enter") input.blur(); };
     div.querySelector(".undo").onclick = async () => {
       try {
         await api("/api/restore", "POST", {table: currentTable, index: currentIndex, field: f.name});

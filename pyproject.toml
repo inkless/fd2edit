@@ -8,12 +8,15 @@ version = "1.0.0"
 description = "Cross-platform editor for FD2.EXE, the DOS game Flame Dragon Knights 2 (炎龙骑士团2)"
 readme = "README.md"
 requires-python = ">=3.9"
-license = { text = "MIT" }
+license = "MIT"
 keywords = ["dos", "dosbox", "game", "editor", "flame-dragon", "romhacking"]
 dependencies = []
 
 [project.scripts]
 fd2edit = "fd2edit.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
 
 [tool.setuptools]
 packages = ["fd2edit"]

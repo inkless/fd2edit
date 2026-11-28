@@ -144,6 +144,31 @@ SCHEMA = {
 }
 
 # Character appearance data: every field has its own address per game version.
+# Patches that are not in the original VB6 database.
+#
+# "Max growth" comes from the widely circulated fd2max build. 0x4455C is
+# inside a helper that rolls a stat between a min/max pair:
+#
+#     movzbl (%eax),%ebp        ; min
+#     movzbl 0x1(%eax),%esi     ; max
+#     sub    %ebp,%esi          ; span = max - min
+#     je     .done              ; 1995: only skip when min == max
+#     call   rand
+#     idiv   %esi               ; span % ... -> result = min + rand % span
+# .done:
+#
+# fd2max replaces the `je` (0x74) with an unconditional `jmp` (0xEB), so the
+# roll is always skipped and the result is always `max`. The helper is called
+# for all five stat pairs on level-up, so every character gains maximum stats.
+# All ten call sites are growth paths; damage rolls use their own code.
+EXTRA_PATCHES = [
+    {
+        "id": 19,
+        "name": "全员属性成长最大化（每级成长必为最大值）。",
+        "writes": [{"addr": 0x4455C, "old": 0x74, "new": 0xEB}],
+    },
+]
+
 DENGCHANG_FIELDS = [
     ("lv", "level", 1, True),
     ("hp", "hp", 2, True),
@@ -325,6 +350,17 @@ def build(mdb_path: str, exe_path: str) -> int:
             out["patches"].append(
                 {"id": as_int(r.get("xuhao")), "name": str(r.get("info") or "").strip(), "writes": writes}
             )
+    out["patches"].sort(key=lambda p: p["id"] or 0)
+
+    # --- extra patches derived from known modded builds ---------------------
+    for p in EXTRA_PATCHES:
+        for w in p["writes"]:
+            actual = exe[w["addr"]]
+            if actual != w["old"]:
+                problems.append(
+                    f"extra/{p['name']}: old={w['old']:#04x} exe={actual:#04x} @{w['addr']}"
+                )
+        out["patches"].append(p)
     out["patches"].sort(key=lambda p: p["id"] or 0)
     print(f"  {len(out['patches'])} code patches")
     print(f"  {total_fields} data fields checked against {os.path.basename(exe_path)}")
